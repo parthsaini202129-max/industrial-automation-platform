@@ -37,7 +37,7 @@ Use the publishable key only. Never place a service-role key or secret key in a 
 
 ## Database
 
-The dedicated Supabase project already has its tenant-aware CRM schema and seven recorded migrations, including a creator-read policy fix needed during initial workspace setup. The live schema includes profiles, companies, company_members, branches, leads, lead_contacts, enquiries, followups and activities. All nine public application tables were reported with RLS enabled.
+The dedicated Supabase project already has its tenant-aware CRM schema and seven recorded migrations, including a creator-read policy fix needed during initial workspace setup. The live schema includes profiles, companies, company_members, branches, leads, lead_contacts, enquiries, followups, activities, industrial_assets and maintenance_work_orders. All eleven public application tables were reported with RLS enabled.
 
 The canonical database migration history is currently maintained in the connected Supabase project. Do not run the removed early bootstrap SQL against this project; it did not match the provisioned industrial schema. Keep future schema changes in timestamped Supabase CLI migrations and commit each migration to this repository.
 
