@@ -1,15 +1,17 @@
 # Hybrid Industrial Automation Platform
 
-A fresh, tenant-aware platform for lead generation, CRM operations, and factory automation workflows. The initial application is branded **ForgeFlow**.
+**ForgeFlow** is a tenant-aware workspace for industrial lead generation and factory-service sales operations.
 
-## Current foundation
+## Implemented application foundation
 
-- React + TypeScript + Vite frontend.
+- React 19 + TypeScript + Vite frontend.
 - Supabase email/password authentication.
-- Company workspace creation.
-- CRM lead creation, listing, search, and pipeline status updates.
-- Tenant-scoped PostgreSQL schema and Row Level Security bootstrap SQL.
-- Vercel-compatible static frontend structure and PWA manifest.
+- Company workspace creation and company switching.
+- Industrial prospect CRM: create, list, search and pipeline status updates.
+- Customer enquiries: create, list and status updates.
+- Follow-up schedule: create, list and completion status updates.
+- Workspace overview with pipeline and follow-up metrics.
+- Responsive UI and PWA manifest.
 
 ## Local development
 
@@ -21,36 +23,33 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Set the following in `.env.local` using a dedicated Supabase project:
+Configure the dedicated Supabase project in `.env.local`:
 
 ```env
-VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+VITE_SUPABASE_URL=https://rbpaafqzcuvrrkngjkft.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
 ```
 
-Never put a Supabase service-role key or secret key in a VITE_ variable or browser bundle.
+Use the publishable key only. Never place a service-role key or secret key in a VITE_ variable or browser bundle.
 
-## Database setup
+## Database
 
-Review `supabase/schema.sql` first. It is a bootstrap SQL source, not yet a CLI-generated migration. With the Supabase CLI installed and linked to the intended dedicated project:
+The dedicated Supabase project already has its tenant-aware CRM schema and three recorded migrations. The live schema includes profiles, companies, company_members, branches, leads, lead_contacts, enquiries, followups and activities. All nine public application tables were reported with RLS enabled.
 
-```bash
-supabase migration new initial_crm
-```
+The canonical database migration history is currently maintained in the connected Supabase project. Do not run the removed early bootstrap SQL against this project; it did not match the provisioned industrial schema. Keep future schema changes in timestamped Supabase CLI migrations and commit each migration to this repository.
 
-Copy the reviewed SQL from `supabase/schema.sql` into the timestamped migration file created by the CLI, then review and apply it to the dedicated project. Do not apply it to another project. Verify RLS and tenant isolation before using real customer data.
+See [supabase/README.md](supabase/README.md) for current database reference and [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) for verification status.
 
-## Security and implementation principles
+## Security principles
 
-- Free-tier-first; no paid resources without explicit approval.
-- RLS enabled on each application table in the exposed public schema.
-- Policies check authenticated identity and tenant membership; authenticated role alone is not authorization.
-- No hardcoded demo records.
-- No secrets in the browser.
-- Features are reported as complete only after implementation and verification.
+- Tenant data is protected by PostgreSQL RLS and membership checks.
+- Browser code uses only Supabase URL and publishable key.
+- No demo customer records or hardcoded leads.
+- PLC/SCADA credentials and machine-control actions must remain in server-side services with explicit authorization and audit trails.
+- Do not claim integrations as operational until tested against the actual factory equipment.
 
-## Project status
+## Deployment status
 
-See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Vercel project creation was attempted against the connected Hobby team, but Vercel returned HTTP 402 `resource_creation_blocked` because the team exceeded its fair-use limits. No deployment URL is claimed. The team owner must resolve the Vercel restriction before a Vercel project can be created.
 
-The GitHub repository contains the initial source foundation. Dependency installation, production build, database migration application, end-to-end tests, and deployment have not yet been verified. No live PLC/SCADA, factory telemetry, alerting, or production automation integration is claimed.
+No live PLC/SCADA, telemetry, alerting or machine-control integration is included in this initial CRM foundation.
