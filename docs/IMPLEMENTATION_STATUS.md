@@ -28,11 +28,14 @@ Existing schema inspected in the project:
 - `leads`, `lead_contacts`, `enquiries`, `followups`, `activities`
 - `industrial_assets`, `maintenance_work_orders`
 
-All nine public application tables were reported with RLS enabled. Three database migrations are recorded:
+All eleven public application tables were reported with RLS enabled. Seven database migrations are recorded:
 - `20261129140650_initial_multitenant_crm_foundation`
 - `20261129140723_tenant_integrity_security_hardening`
 - `20261129140741_composite_foreign_key_indexes`
 - `20261129153100_allow_company_creator_select`
+- `20261129153144_industrial_asset_registry_and_maintenance`
+- `20261129153149_preserve_company_on_branch_delete`
+- `20261129153306_index_industrial_asset_foreign_keys`
 
 Security advisor and health advisor returned no findings at the last check. Performance advisor reported unused-index informational notices; no indexes were removed.
 
