@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { Activity, Building2, ClipboardList, Factory, LayoutDashboard, LogOut, Plus, Search, Users, CalendarClock, BriefcaseBusiness } from 'lucide-react'
+import { Building2, ClipboardList, Factory, LayoutDashboard, LogOut, Plus, Search, Users, CalendarClock, BriefcaseBusiness } from 'lucide-react'
 import { hasSupabaseConfig, supabase } from './lib/supabase'
 
 type Company = { id: string; name: string; industry: string | null; business_type: string | null }
