@@ -1,0 +1,10 @@
+{
+  "name": "ForgeFlow Industrial Automation",
+  "short_name": "ForgeFlow",
+  "description": "CRM and industrial operations workspace",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#101b2d",
+  "theme_color": "#101b2d",
+  "icons": []
+}
