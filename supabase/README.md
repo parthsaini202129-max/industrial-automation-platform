@@ -20,7 +20,7 @@ The database reports these migration versions:
 
 - `20261129140650_initial_multitenant_crm_foundation`
 - `20261129140723_tenant_integrity_security_hardening`
-- `20261129140741_composite_foreign_key_indexes`
+- `20261129140741_composite_foreign_key_indexes`\n- `20261129153100_allow_company_creator_select` — lets the creator read the just-created company before the owner membership insert completes.
 
 The security and health advisors returned no findings at inspection time. The performance advisor returned informational unused-index notices. No index was removed.
 
