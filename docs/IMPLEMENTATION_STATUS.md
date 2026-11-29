@@ -1,22 +1,42 @@
 # Implementation status
 
-## Committed in the repository
+## Repository implementation
 
 - [x] Fresh React + TypeScript + Vite application scaffold.
-- [x] Environment-variable boundary for Supabase URL and publishable key.
-- [x] Email/password sign-in and account creation UI wired to Supabase Auth.
-- [x] Company workspace creation and membership insertion flow.
-- [x] CRM lead create/list/search/status-update flows.
-- [x] Tenant-scoped queries and planned RLS security boundary documented.
+- [x] Supabase browser client uses only URL and publishable key.
+- [x] Email/password sign-in and account registration UI.
+- [x] Tenant workspace selector and company creation flow.
+- [x] Industrial lead create/list/search/status-update flows.
+- [x] Enquiry create/list/status-update flows.
+- [x] Follow-up schedule create/list/status-update flows.
+- [x] Responsive navigation, forms, tables and overview metrics.
 - [x] PWA manifest and Vercel-compatible Vite structure.
+- [x] Architecture and setup documentation.
 
-## Not yet verified / not yet delivered
+## Dedicated Supabase project
 
-- [ ] Install dependencies and run TypeScript/build checks in a clean environment.
-- [ ] Generate the canonical Supabase migration with Supabase CLI, then review and test its RLS policies.
-- [ ] Connect a dedicated Supabase project and test signup, tenant isolation, and CRUD end-to-end.
-- [ ] Add automated tests and CI.
-- [ ] Configure and verify Vercel deployment.
-- [ ] Implement industrial protocols, PLC/SCADA integrations, telemetry, alerting, workflow automation, and factory dashboards.
+Project: `industrial-automation-platform`
+Region: `ap-south-1` (Mumbai)
+Project ref: `rbpaafqzcuvrrkngjkft`
+Status at last check: `ACTIVE_HEALTHY`
 
-No live integration, deployment, or production readiness is claimed by this commit.
+Existing schema inspected in the project:
+- `profiles`, `companies`, `company_members`, `branches`
+- `leads`, `lead_contacts`, `enquiries`, `followups`, `activities`
+
+All nine public application tables were reported with RLS enabled. Three database migrations are recorded:
+- `20261129140650_initial_multitenant_crm_foundation`
+- `20261129140723_tenant_integrity_security_hardening`
+- `20261129140741_composite_foreign_key_indexes`
+
+Security advisor and health advisor returned no findings at the last check. Performance advisor reported unused-index informational notices; no indexes were removed.
+
+## Still requires verification or user-side setup
+
+- [ ] Browser-based signup/login and CRM CRUD test using a real user account.
+- [ ] Cross-tenant isolation test with two separate authenticated users.
+- [ ] TypeScript and production build run in CI.
+- [ ] Vercel project creation and deployment. The connected Hobby team currently returns a resource-creation-blocked response (HTTP 402); team owner must resolve the platform restriction.
+- [ ] Factory integrations: PLC/SCADA protocols, telemetry ingestion, alerting, control workflows and hardware validation.
+
+No live factory integration or production deployment is claimed. The existing Supabase project is separate from the user's other ERP projects.
