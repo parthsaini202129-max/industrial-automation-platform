@@ -9,9 +9,12 @@
 - Company workspace creation and company switching.
 - Industrial prospect CRM: create, list, search and pipeline status updates.
 - Customer enquiries: create, list and status updates.
-- Follow-up schedule: create, list and completion status updates.\n- Industrial asset register: create, list and status tracking.\n- Maintenance work orders: create, schedule, prioritize and track completion.
+- Follow-up schedule: create, list and completion status updates.
+- Industrial asset register: create, list and status tracking.
+- Maintenance work orders: create, schedule, prioritize and track completion.
 - Workspace overview with pipeline and follow-up metrics.
-- Responsive UI and PWA manifest.\n- GitHub Actions CI workflow for TypeScript and production build checks.
+- Responsive UI and PWA manifest.
+- GitHub Actions CI workflow for TypeScript and production build checks.
 
 ## Local development
 
