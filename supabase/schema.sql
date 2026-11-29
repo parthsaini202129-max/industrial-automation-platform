@@ -38,16 +38,13 @@ alter table public.companies enable row level security;
 alter table public.company_members enable row level security;
 alter table public.leads enable row level security;
 
+-- This initial UI creates companies for the signed-in owner. Member invitation
+-- and shared company directory access are intentionally not exposed yet.
 drop policy if exists companies_select_member_or_owner on public.companies;
-create policy companies_select_member_or_owner on public.companies
+drop policy if exists companies_select_owner on public.companies;
+create policy companies_select_owner on public.companies
 for select to authenticated
-using (
-  owner_id = (select auth.uid())
-  or exists (
-    select 1 from public.company_members cm
-    where cm.company_id = companies.id and cm.user_id = (select auth.uid())
-  )
-);
+using (owner_id = (select auth.uid()));
 
 drop policy if exists companies_insert_owner on public.companies;
 create policy companies_insert_owner on public.companies
@@ -61,21 +58,17 @@ using (owner_id = (select auth.uid()))
 with check (owner_id = (select auth.uid()));
 
 drop policy if exists company_members_select_self_or_company_owner on public.company_members;
-create policy company_members_select_self_or_company_owner on public.company_members
+drop policy if exists company_members_select_self on public.company_members;
+create policy company_members_select_self on public.company_members
 for select to authenticated
-using (
-  user_id = (select auth.uid())
-  or exists (
-    select 1 from public.companies c
-    where c.id = company_members.company_id and c.owner_id = (select auth.uid())
-  )
-);
+using (user_id = (select auth.uid()));
 
 drop policy if exists company_members_insert_company_owner on public.company_members;
 create policy company_members_insert_company_owner on public.company_members
 for insert to authenticated
 with check (
-  exists (
+  user_id = (select auth.uid())
+  and exists (
     select 1 from public.companies c
     where c.id = company_members.company_id and c.owner_id = (select auth.uid())
   )
