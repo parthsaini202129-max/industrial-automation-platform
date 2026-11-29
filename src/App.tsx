@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { Activity, Building2, Factory, LayoutDashboard, LogOut, Plus, Search, Users } from 'lucide-react'
+import { Activity, Building2, ClipboardList, Factory, LayoutDashboard, LogOut, Plus, Search, Users, CalendarClock, BriefcaseBusiness } from 'lucide-react'
 import { hasSupabaseConfig, supabase } from './lib/supabase'
 
-type Company = { id: string; name: string; industry: string | null }
-type Lead = { id: string; name: string; company_name: string | null; email: string | null; phone: string | null; status: string; source: string | null; created_at: string }
+type Company = { id: string; name: string; industry: string | null; business_type: string | null }
+type Lead = { id: string; company_id: string; company_name: string; industry: string | null; industrial_area: string | null; website: string | null; address: string | null; city: string; state: string; source: string | null; status: string; priority: string; estimated_value: number | null; notes: string | null; next_follow_up_at: string | null; created_at: string }
+type Enquiry = { id: string; company_id: string; lead_id: string | null; subject: string; details: string | null; enquiry_type: string; status: string; due_at: string | null; created_at: string }
+type Followup = { id: string; company_id: string; lead_id: string | null; due_at: string; channel: string; status: string; outcome: string | null; notes: string | null; created_at: string }
+type View = 'overview' | 'leads' | 'enquiries' | 'followups'
 
-const statuses = ['new', 'contacted', 'qualified', 'won', 'lost']
+const leadStatuses = ['new', 'contacted', 'qualified', 'proposal', 'negotiation', 'won', 'lost', 'on_hold']
+const enquiryStatuses = ['open', 'in_progress', 'waiting', 'quoted', 'closed', 'cancelled']
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
@@ -14,18 +18,22 @@ export default function App() {
   const [companies, setCompanies] = useState<Company[]>([])
   const [companyId, setCompanyId] = useState('')
   const [leads, setLeads] = useState<Lead[]>([])
+  const [enquiries, setEnquiries] = useState<Enquiry[]>([])
+  const [followups, setFollowups] = useState<Followup[]>([])
+  const [view, setView] = useState<View>('overview')
   const [search, setSearch] = useState('')
   const [notice, setNotice] = useState('')
   const [authEmail, setAuthEmail] = useState('')
   const [authPassword, setAuthPassword] = useState('')
   const [companyName, setCompanyName] = useState('')
+  const [businessType, setBusinessType] = useState('Industrial Automation')
   const [industry, setIndustry] = useState('')
-  const [leadName, setLeadName] = useState('')
-  const [leadEmail, setLeadEmail] = useState('')
-  const [leadPhone, setLeadPhone] = useState('')
-  const [leadOrg, setLeadOrg] = useState('')
-  const [leadSource, setLeadSource] = useState('Website')
   const [showLeadForm, setShowLeadForm] = useState(false)
+  const [showEnquiryForm, setShowEnquiryForm] = useState(false)
+  const [showFollowupForm, setShowFollowupForm] = useState(false)
+  const [leadForm, setLeadForm] = useState({ company_name: '', industry: '', industrial_area: '', website: '', address: '', city: 'Jaipur', state: 'Rajasthan', source: 'Website', priority: 'normal', estimated_value: '', notes: '' })
+  const [enquiryForm, setEnquiryForm] = useState({ subject: '', details: '', enquiry_type: 'automation', lead_id: '' })
+  const [followupForm, setFollowupForm] = useState({ lead_id: '', due_at: '', channel: 'call', notes: '' })
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return }
@@ -40,23 +48,28 @@ export default function App() {
   }, [session])
 
   useEffect(() => {
-    if (companyId) void loadLeads(companyId)
-    else setLeads([])
+    if (companyId) void loadWorkspace(companyId)
+    else { setLeads([]); setEnquiries([]); setFollowups([]) }
   }, [companyId])
 
   async function loadCompanies() {
     if (!supabase) return
-    const { data, error } = await supabase.from('companies').select('id,name,industry').order('created_at')
+    const { data, error } = await supabase.from('companies').select('id,name,industry,business_type').order('created_at')
     if (error) { setNotice(error.message); return }
     setCompanies(data ?? [])
     setCompanyId(current => current && data?.some(c => c.id === current) ? current : data?.[0]?.id ?? '')
   }
 
-  async function loadLeads(id: string) {
+  async function loadWorkspace(id: string) {
     if (!supabase) return
-    const { data, error } = await supabase.from('leads').select('id,name,company_name,email,phone,status,source,created_at').eq('company_id', id).order('created_at', { ascending: false })
-    if (error) { setNotice(error.message); return }
-    setLeads(data ?? [])
+    const [l, e, f] = await Promise.all([
+      supabase.from('leads').select('id,company_id,company_name,industry,industrial_area,website,address,city,state,source,status,priority,estimated_value,notes,next_follow_up_at,created_at').eq('company_id', id).order('created_at', { ascending: false }),
+      supabase.from('enquiries').select('id,company_id,lead_id,subject,details,enquiry_type,status,due_at,created_at').eq('company_id', id).order('created_at', { ascending: false }),
+      supabase.from('followups').select('id,company_id,lead_id,due_at,channel,status,outcome,notes,created_at').eq('company_id', id).order('due_at', { ascending: true }),
+    ])
+    if (l.error) setNotice(l.error.message); else setLeads(l.data ?? [])
+    if (e.error) setNotice(e.error.message); else setEnquiries(e.data ?? [])
+    if (f.error) setNotice(f.error.message); else setFollowups(f.data ?? [])
   }
 
   async function signIn(event: FormEvent) {
@@ -74,10 +87,10 @@ export default function App() {
 
   async function createCompany(event: FormEvent) {
     event.preventDefault()
-    if (!supabase || !companyName.trim()) return
-    const { data, error } = await supabase.from('companies').insert({ name: companyName.trim(), industry: industry.trim() || null, owner_id: session?.user.id }).select('id').single()
+    if (!supabase || !companyName.trim() || !session) return
+    const { data, error } = await supabase.from('companies').insert({ name: companyName.trim(), business_type: businessType, industry: industry.trim() || null, created_by: session.user.id }).select('id').single()
     if (error) { setNotice(error.message); return }
-    const membership = await supabase.from('company_members').insert({ company_id: data.id, user_id: session!.user.id, role: 'owner' })
+    const membership = await supabase.from('company_members').insert({ company_id: data.id, user_id: session.user.id, role: 'owner' })
     if (membership.error) { setNotice(membership.error.message); return }
     setCompanyName(''); setIndustry(''); setNotice('Company workspace created.')
     await loadCompanies()
@@ -86,31 +99,89 @@ export default function App() {
 
   async function createLead(event: FormEvent) {
     event.preventDefault()
-    if (!supabase || !companyId || !leadName.trim()) return
-    const { error } = await supabase.from('leads').insert({ company_id: companyId, name: leadName.trim(), email: leadEmail.trim() || null, phone: leadPhone.trim() || null, company_name: leadOrg.trim() || null, source: leadSource, created_by: session?.user.id })
+    if (!supabase || !companyId || !session || !leadForm.company_name.trim()) return
+    const payload = { ...leadForm, company_id: companyId, created_by: session.user.id, estimated_value: leadForm.estimated_value ? Number(leadForm.estimated_value) : null }
+    const { error } = await supabase.from('leads').insert(payload)
     if (error) { setNotice(error.message); return }
-    setLeadName(''); setLeadEmail(''); setLeadPhone(''); setLeadOrg(''); setShowLeadForm(false); setNotice('Lead saved.')
-    await loadLeads(companyId)
+    setLeadForm({ company_name: '', industry: '', industrial_area: '', website: '', address: '', city: 'Jaipur', state: 'Rajasthan', source: 'Website', priority: 'normal', estimated_value: '', notes: '' })
+    setShowLeadForm(false); setNotice('Industrial prospect saved.')
+    await loadWorkspace(companyId)
   }
 
-  async function updateStatus(id: string, status: string) {
+  async function updateLeadStatus(id: string, status: string) {
     if (!supabase || !companyId) return
-    const { error } = await supabase.from('leads').update({ status }).eq('id', id).eq('company_id', companyId)
-    if (error) setNotice(error.message)
-    else { setNotice('Lead status updated.'); await loadLeads(companyId) }
+    const { error } = await supabase.from('leads').update({ status, updated_at: new Date().toISOString() }).eq('id', id).eq('company_id', companyId)
+    if (error) setNotice(error.message); else { setNotice('Lead status updated.'); await loadWorkspace(companyId) }
   }
 
-  const visibleLeads = useMemo(() => leads.filter(l => [l.name, l.company_name, l.email, l.phone].some(v => v?.toLowerCase().includes(search.toLowerCase()))), [leads, search])
-  const counts = useMemo(() => statuses.reduce<Record<string, number>>((a, s) => ({ ...a, [s]: leads.filter(l => l.status === s).length }), {}), [leads])
+  async function createEnquiry(event: FormEvent) {
+    event.preventDefault()
+    if (!supabase || !companyId || !session || !enquiryForm.subject.trim()) return
+    const { error } = await supabase.from('enquiries').insert({ ...enquiryForm, company_id: companyId, lead_id: enquiryForm.lead_id || null, created_by: session.user.id })
+    if (error) { setNotice(error.message); return }
+    setEnquiryForm({ subject: '', details: '', enquiry_type: 'automation', lead_id: '' }); setShowEnquiryForm(false); setNotice('Customer enquiry saved.')
+    await loadWorkspace(companyId)
+  }
+
+  async function updateEnquiryStatus(id: string, status: string) {
+    if (!supabase || !companyId) return
+    const { error } = await supabase.from('enquiries').update({ status, updated_at: new Date().toISOString() }).eq('id', id).eq('company_id', companyId)
+    if (error) setNotice(error.message); else { setNotice('Enquiry updated.'); await loadWorkspace(companyId) }
+  }
+
+  async function createFollowup(event: FormEvent) {
+    event.preventDefault()
+    if (!supabase || !companyId || !session || !followupForm.due_at) return
+    const { error } = await supabase.from('followups').insert({ ...followupForm, company_id: companyId, lead_id: followupForm.lead_id || null, due_at: new Date(followupForm.due_at).toISOString(), created_by: session.user.id })
+    if (error) { setNotice(error.message); return }
+    setFollowupForm({ lead_id: '', due_at: '', channel: 'call', notes: '' }); setShowFollowupForm(false); setNotice('Follow-up scheduled.')
+    await loadWorkspace(companyId)
+  }
+
+  async function updateFollowupStatus(id: string, status: string) {
+    if (!supabase || !companyId) return
+    const { error } = await supabase.from('followups').update({ status }).eq('id', id).eq('company_id', companyId)
+    if (error) setNotice(error.message); else { setNotice('Follow-up updated.'); await loadWorkspace(companyId) }
+  }
+
+  const visibleLeads = useMemo(() => leads.filter(l => [l.company_name, l.industry, l.industrial_area, l.city, l.website].some(v => v?.toLowerCase().includes(search.toLowerCase()))), [leads, search])
+  const openFollowups = followups.filter(f => f.status === 'pending').length
+  const pipelineValue = leads.reduce((sum, l) => sum + Number(l.estimated_value ?? 0), 0)
+  const leadName = (id: string | null) => leads.find(l => l.id === id)?.company_name ?? 'General'
 
   if (loading) return <main className="center-screen">Loading workspace…</main>
-  if (!hasSupabaseConfig) return <main className="setup-screen"><div className="setup-card"><div className="brand-mark"><Factory /></div><p className="eyebrow">FORGEFLOW / SETUP</p><h1>Connect your workspace</h1><p className="muted">Add your Supabase project URL and publishable key to the local environment before signing in. No secret or service-role key belongs in the browser.</p><pre>VITE_SUPABASE_URL=…<br/>VITE_SUPABASE_PUBLISHABLE_KEY=…</pre><p className="muted small">See README.md for setup instructions. No demo records are loaded.</p></div></main>
+  if (!hasSupabaseConfig) return <main className="setup-screen"><div className="setup-card"><div className="brand-mark"><Factory /></div><p className="eyebrow">FORGEFLOW / SETUP</p><h1>Connect your workspace</h1><p className="muted">Set the Supabase project URL and publishable key in environment variables. Never put a secret or service-role key in the browser.</p><pre>VITE_SUPABASE_URL=…<br/>VITE_SUPABASE_PUBLISHABLE_KEY=…</pre><p className="muted small">No demo records are loaded.</p></div></main>
   if (!session) return <main className="auth-screen"><form className="auth-card" onSubmit={signIn}><div className="brand-mark"><Factory /></div><p className="eyebrow">FORGEFLOW PLATFORM</p><h1>Welcome back</h1><p className="muted">Sign in or create your workspace account.</p><label>Email<input type="email" required value={authEmail} onChange={e => setAuthEmail(e.target.value)} /></label><label>Password<input type="password" minLength={8} required value={authPassword} onChange={e => setAuthPassword(e.target.value)} /></label><button className="primary" type="submit">Sign in</button><button className="secondary" type="button" onClick={() => void signUp()}>Create account</button>{notice && <p className="notice">{notice}</p>}</form></main>
 
-  return <div className="app-shell"><aside className="sidebar"><div className="brand"><div className="brand-mark"><Factory /></div><div><strong>ForgeFlow</strong><span>INDUSTRIAL OS</span></div></div><nav><a className="active"><LayoutDashboard size={18}/> Overview</a><a><Users size={18}/> CRM & Leads</a><a><Activity size={18}/> Operations <em>Later</em></a><a><Factory size={18}/> Factory systems <em>Later</em></a></nav><div className="side-bottom"><span className="status-dot"/> Connected account<div className="account">{session.user.email}</div><button className="logout" onClick={() => void supabase?.auth.signOut()}><LogOut size={16}/> Sign out</button></div></aside><main className="main"><header className="topbar"><div><p className="eyebrow">WORKSPACE / CRM</p><h1>Lead management</h1></div><div className="top-actions"><select aria-label="Company workspace" value={companyId} onChange={e => setCompanyId(e.target.value)}><option value="">Select company</option>{companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select><button className="primary compact" disabled={!companyId} onClick={() => setShowLeadForm(true)}><Plus size={16}/> Add lead</button></div></header>
+  return <div className="app-shell"><aside className="sidebar"><div className="brand"><div className="brand-mark"><Factory /></div><div><strong>ForgeFlow</strong><span>INDUSTRIAL OS</span></div></div><nav>
+    <button className={view === 'overview' ? 'nav-item active' : 'nav-item'} onClick={() => setView('overview')}><LayoutDashboard size={18}/> Overview</button>
+    <button className={view === 'leads' ? 'nav-item active' : 'nav-item'} onClick={() => setView('leads')}><Users size={18}/> Industrial leads</button>
+    <button className={view === 'enquiries' ? 'nav-item active' : 'nav-item'} onClick={() => setView('enquiries')}><BriefcaseBusiness size={18}/> Enquiries</button>
+    <button className={view === 'followups' ? 'nav-item active' : 'nav-item'} onClick={() => setView('followups')}><CalendarClock size={18}/> Follow-ups</button>
+  </nav><div className="side-bottom"><span className="status-dot"/> Connected account<div className="account">{session.user.email}</div><button className="logout" onClick={() => void supabase?.auth.signOut()}><LogOut size={16}/> Sign out</button></div></aside>
+  <main className="main"><header className="topbar"><div><p className="eyebrow">FORGEFLOW / {view.toUpperCase()}</p><h1>{view === 'overview' ? 'Industrial workspace' : view === 'leads' ? 'Industrial leads' : view === 'enquiries' ? 'Customer enquiries' : 'Follow-up schedule'}</h1></div><div className="top-actions"><select aria-label="Company workspace" value={companyId} onChange={e => setCompanyId(e.target.value)}><option value="">Select company</option>{companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>{view === 'leads' && <button className="primary compact" disabled={!companyId} onClick={() => setShowLeadForm(true)}><Plus size={16}/> Add prospect</button>}{view === 'enquiries' && <button className="primary compact" disabled={!companyId} onClick={() => setShowEnquiryForm(true)}><Plus size={16}/> Add enquiry</button>}{view === 'followups' && <button className="primary compact" disabled={!companyId} onClick={() => setShowFollowupForm(true)}><Plus size={16}/> Schedule</button>}</div></header>
   {notice && <div className="notice-banner" role="status">{notice}<button onClick={() => setNotice('')}>Dismiss</button></div>}
-  <section className="stats-grid"><article className="stat-card"><span>Total leads</span><strong>{leads.length}</strong><small>Current workspace</small></article>{statuses.slice(0,3).map(s => <article className="stat-card" key={s}><span>{s[0].toUpperCase()+s.slice(1)}</span><strong>{counts[s]}</strong><small>Lead pipeline</small></article>)}</section>
-  {!companies.length ? <section className="empty-panel"><Building2 size={28}/><h2>Create your first company</h2><p className="muted">Each company gets its own isolated CRM workspace.</p><form className="inline-form" onSubmit={createCompany}><input placeholder="Company name" required value={companyName} onChange={e => setCompanyName(e.target.value)}/><input placeholder="Industry (optional)" value={industry} onChange={e => setIndustry(e.target.value)}/><button className="primary" type="submit">Create workspace</button></form></section> : <section className="panel"><div className="panel-head"><div><h2>Leads</h2><p className="muted">Manage prospects and customer enquiries</p></div><div className="search-box"><Search size={16}/><input placeholder="Search leads…" value={search} onChange={e => setSearch(e.target.value)}/></div></div>{!visibleLeads.length ? <div className="empty-state"><Users size={25}/><p>{leads.length ? 'No leads match your search.' : 'No leads in this workspace yet.'}</p><button className="secondary" onClick={() => setShowLeadForm(true)}>Add your first lead</button></div> : <div className="table-wrap"><table><thead><tr><th>Contact</th><th>Company</th><th>Source</th><th>Status</th><th>Added</th></tr></thead><tbody>{visibleLeads.map(l => <tr key={l.id}><td><strong>{l.name}</strong><small>{l.email || l.phone || 'No contact details'}</small></td><td>{l.company_name || '—'}</td><td>{l.source || '—'}</td><td><select className={'status status-'+l.status} value={l.status} onChange={e => void updateStatus(l.id, e.target.value)}>{statuses.map(s => <option key={s} value={s}>{s}</option>)}</select></td><td>{new Date(l.created_at).toLocaleDateString()}</td></tr>)}</tbody></table></div>}</section>}
-  {showLeadForm && <div className="modal-backdrop"><form className="modal" onSubmit={createLead}><div className="panel-head"><h2>New lead</h2><button type="button" className="icon-button" onClick={() => setShowLeadForm(false)}>×</button></div><label>Contact name *<input required value={leadName} onChange={e => setLeadName(e.target.value)}/></label><label>Company<input value={leadOrg} onChange={e => setLeadOrg(e.target.value)}/></label><div className="form-row"><label>Email<input type="email" value={leadEmail} onChange={e => setLeadEmail(e.target.value)}/></label><label>Phone<input value={leadPhone} onChange={e => setLeadPhone(e.target.value)}/></label></div><label>Lead source<select value={leadSource} onChange={e => setLeadSource(e.target.value)}><option>Website</option><option>Referral</option><option>Phone</option><option>Trade show</option><option>Other</option></select></label><div className="modal-actions"><button className="secondary" type="button" onClick={() => setShowLeadForm(false)}>Cancel</button><button className="primary" type="submit">Save lead</button></div></form></div>}
-  </main></div>
+  {!companies.length ? <section className="empty-panel"><Building2 size={28}/><h2>Create your first company</h2><p className="muted">Create a workspace for your lead-generation or factory client business.</p><form className="inline-form" onSubmit={createCompany}><input placeholder="Company / business name" required value={companyName} onChange={e => setCompanyName(e.target.value)}/><select value={businessType} onChange={e => setBusinessType(e.target.value)}><option>Industrial Automation</option><option>Factory / Manufacturing</option><option>Lead Generation</option><option>Engineering Services</option><option>Other</option></select><input placeholder="Industry (optional)" value={industry} onChange={e => setIndustry(e.target.value)}/><button className="primary" type="submit">Create workspace</button></form></section> : <>
+  {view === 'overview' && <><section className="stats-grid"><article className="stat-card"><span>Total prospects</span><strong>{leads.length}</strong><small>All lead records</small></article><article className="stat-card"><span>Active enquiries</span><strong>{enquiries.filter(e => !['closed','cancelled'].includes(e.status)).length}</strong><small>Open customer requirements</small></article><article className="stat-card"><span>Pending follow-ups</span><strong>{openFollowups}</strong><small>Scheduled actions</small></article><article className="stat-card"><span>Pipeline value</span><strong>{pipelineValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</strong><small>Estimated value · INR</small></article></section><section className="panel"><div className="panel-head"><div><h2>Recent industrial prospects</h2><p className="muted">Companies and factories in your sales pipeline</p></div><button className="secondary" onClick={() => setView('leads')}>View all leads</button></div><LeadTable leads={leads.slice(0,6)} onStatus={updateLeadStatus}/></section><section className="panel second-panel"><div className="panel-head"><div><h2>Upcoming follow-ups</h2><p className="muted">Next scheduled customer actions</p></div><button className="secondary" onClick={() => setView('followups')}>View schedule</button></div><FollowupList rows={followups.slice(0,5)} leadName={leadName} onStatus={updateFollowupStatus}/></section></>}
+  {view === 'leads' && <section className="panel"><div className="panel-head"><div><h2>Prospect directory</h2><p className="muted">{leads.length} records in this company workspace</p></div><div className="search-box"><Search size={16}/><input placeholder="Search company, industry, area…" value={search} onChange={e => setSearch(e.target.value)}/></div></div><LeadTable leads={visibleLeads} onStatus={updateLeadStatus}/></section>}
+  {view === 'enquiries' && <section className="panel"><div className="panel-head"><div><h2>Customer requirements</h2><p className="muted">Track automation, ERP, CRM and service enquiries</p></div></div>{!enquiries.length ? <Empty label="No enquiries recorded yet."/> : <div className="table-wrap"><table><thead><tr><th>Enquiry</th><th>Type</th><th>Related lead</th><th>Status</th><th>Created</th></tr></thead><tbody>{enquiries.map(e => <tr key={e.id}><td><strong>{e.subject}</strong><small>{e.details || 'No details'}</small></td><td>{e.enquiry_type}</td><td>{leadName(e.lead_id)}</td><td><select className="status" value={e.status} onChange={x => void updateEnquiryStatus(e.id,x.target.value)}>{enquiryStatuses.map(s => <option key={s} value={s}>{s.replace('_',' ')}</option>)}</select></td><td>{new Date(e.created_at).toLocaleDateString()}</td></tr>)}</tbody></table></div>}</section>}
+  {view === 'followups' && <section className="panel"><div className="panel-head"><div><h2>Follow-up schedule</h2><p className="muted">Calls, WhatsApp, email, meetings and factory visits</p></div></div><FollowupList rows={followups} leadName={leadName} onStatus={updateFollowupStatus}/></section>}
+  </>}
+  </main>
+  {showLeadForm && <div className="modal-backdrop"><form className="modal wide-modal" onSubmit={createLead}><div className="panel-head"><h2>New industrial prospect</h2><button type="button" className="icon-button" onClick={() => setShowLeadForm(false)}>×</button></div><div className="form-row"><label>Factory / company name *<input required value={leadForm.company_name} onChange={e => setLeadForm({...leadForm,company_name:e.target.value})}/></label><label>Industry<input value={leadForm.industry} onChange={e => setLeadForm({...leadForm,industry:e.target.value})}/></label></div><div className="form-row"><label>Industrial area<input value={leadForm.industrial_area} onChange={e => setLeadForm({...leadForm,industrial_area:e.target.value})}/></label><label>Website<input type="url" placeholder="https://" value={leadForm.website} onChange={e => setLeadForm({...leadForm,website:e.target.value})}/></label></div><label>Address<input value={leadForm.address} onChange={e => setLeadForm({...leadForm,address:e.target.value})}/></label><div className="form-row"><label>City<input value={leadForm.city} onChange={e => setLeadForm({...leadForm,city:e.target.value})}/></label><label>State<input value={leadForm.state} onChange={e => setLeadForm({...leadForm,state:e.target.value})}/></label></div><div className="form-row"><label>Lead source<select value={leadForm.source} onChange={e => setLeadForm({...leadForm,source:e.target.value})}><option>Website</option><option>Referral</option><option>Phone</option><option>LinkedIn</option><option>Trade show</option><option>Other</option></select></label><label>Priority<select value={leadForm.priority} onChange={e => setLeadForm({...leadForm,priority:e.target.value})}><option>low</option><option>normal</option><option>high</option><option>urgent</option></select></label></div><label>Estimated project value (INR)<input type="number" min="0" step="1" value={leadForm.estimated_value} onChange={e => setLeadForm({...leadForm,estimated_value:e.target.value})}/></label><label>Notes<textarea rows={3} value={leadForm.notes} onChange={e => setLeadForm({...leadForm,notes:e.target.value})}/></label><div className="modal-actions"><button className="secondary" type="button" onClick={() => setShowLeadForm(false)}>Cancel</button><button className="primary" type="submit">Save prospect</button></div></form></div>}
+  {showEnquiryForm && <div className="modal-backdrop"><form className="modal" onSubmit={createEnquiry}><div className="panel-head"><h2>New customer enquiry</h2><button type="button" className="icon-button" onClick={() => setShowEnquiryForm(false)}>×</button></div><label>Subject *<input required value={enquiryForm.subject} onChange={e => setEnquiryForm({...enquiryForm,subject:e.target.value})}/></label><label>Enquiry type<select value={enquiryForm.enquiry_type} onChange={e => setEnquiryForm({...enquiryForm,enquiry_type:e.target.value})}><option value="automation">Automation</option><option value="erp">ERP</option><option value="crm">CRM</option><option value="consulting">Consulting</option><option value="support">Support</option><option value="other">Other</option></select></label><label>Related lead<select value={enquiryForm.lead_id} onChange={e => setEnquiryForm({...enquiryForm,lead_id:e.target.value})}><option value="">No linked lead</option>{leads.map(l => <option key={l.id} value={l.id}>{l.company_name}</option>)}</select></label><label>Details<textarea rows={4} value={enquiryForm.details} onChange={e => setEnquiryForm({...enquiryForm,details:e.target.value})}/></label><div className="modal-actions"><button className="secondary" type="button" onClick={() => setShowEnquiryForm(false)}>Cancel</button><button className="primary" type="submit">Save enquiry</button></div></form></div>}
+  {showFollowupForm && <div className="modal-backdrop"><form className="modal" onSubmit={createFollowup}><div className="panel-head"><h2>Schedule follow-up</h2><button type="button" className="icon-button" onClick={() => setShowFollowupForm(false)}>×</button></div><label>Related lead<select value={followupForm.lead_id} onChange={e => setFollowupForm({...followupForm,lead_id:e.target.value})}><option value="">General follow-up</option>{leads.map(l => <option key={l.id} value={l.id}>{l.company_name}</option>)}</select></label><label>Date and time *<input type="datetime-local" required value={followupForm.due_at} onChange={e => setFollowupForm({...followupForm,due_at:e.target.value})}/></label><label>Channel<select value={followupForm.channel} onChange={e => setFollowupForm({...followupForm,channel:e.target.value})}><option value="call">Call</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="meeting">Meeting</option><option value="visit">Factory visit</option><option value="other">Other</option></select></label><label>Notes<textarea rows={3} value={followupForm.notes} onChange={e => setFollowupForm({...followupForm,notes:e.target.value})}/></label><div className="modal-actions"><button className="secondary" type="button" onClick={() => setShowFollowupForm(false)}>Cancel</button><button className="primary" type="submit">Schedule</button></div></form></div>}
+  </div>
 }
+
+function LeadTable({ leads, onStatus }: { leads: Lead[]; onStatus: (id:string,status:string)=>void }) {
+  if (!leads.length) return <Empty label="No prospects found. Add your first industrial lead."/>
+  return <div className="table-wrap"><table><thead><tr><th>Factory / company</th><th>Industry / location</th><th>Priority</th><th>Value (INR)</th><th>Pipeline stage</th><th>Added</th></tr></thead><tbody>{leads.map(l => <tr key={l.id}><td><strong>{l.company_name}</strong><small>{l.website || l.address || 'No website / address'}</small></td><td>{l.industry || '—'}<small>{[l.industrial_area,l.city,l.state].filter(Boolean).join(', ')}</small></td><td><span className={'priority priority-'+l.priority}>{l.priority}</span></td><td>{l.estimated_value == null ? '—' : Number(l.estimated_value).toLocaleString('en-IN')}</td><td><select className="status" value={l.status} onChange={e => onStatus(l.id,e.target.value)}>{leadStatuses.map(s => <option key={s} value={s}>{s.replace('_',' ')}</option>)}</select></td><td>{new Date(l.created_at).toLocaleDateString()}</td></tr>)}</tbody></table></div>
+}
+
+function FollowupList({ rows, leadName, onStatus }: { rows: Followup[]; leadName: (id:string|null)=>string; onStatus:(id:string,status:string)=>void }) {
+  if (!rows.length) return <Empty label="No follow-ups scheduled."/>
+  return <div className="table-wrap"><table><thead><tr><th>Due</th><th>Lead</th><th>Channel</th><th>Notes</th><th>Status</th></tr></thead><tbody>{rows.map(f => <tr key={f.id}><td>{new Date(f.due_at).toLocaleString()}</td><td>{leadName(f.lead_id)}</td><td>{f.channel}</td><td>{f.notes || f.outcome || '—'}</td><td><select className="status" value={f.status} onChange={e => onStatus(f.id,e.target.value)}><option value="pending">pending</option><option value="done">done</option><option value="missed">missed</option><option value="cancelled">cancelled</option></select></td></tr>)}</tbody></table></div>
+}
+
+function Empty({ label }: { label:string }) { return <div className="empty-state"><ClipboardList size={25}/><p>{label}</p></div> }
