@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Building2, ClipboardList, Factory, LayoutDashboard, LogOut, Plus, Search, Users, CalendarClock, BriefcaseBusiness } from 'lucide-react'
 import { hasSupabaseConfig, supabase } from './lib/supabase'
+import type { Tables } from './lib/database.types'
 
-type Company = { id: string; name: string; industry: string | null; business_type: string | null }
-type Lead = { id: string; company_id: string; company_name: string; industry: string | null; industrial_area: string | null; website: string | null; address: string | null; city: string; state: string; source: string | null; status: string; priority: string; estimated_value: number | null; notes: string | null; next_follow_up_at: string | null; created_at: string }
-type Enquiry = { id: string; company_id: string; lead_id: string | null; subject: string; details: string | null; enquiry_type: string; status: string; due_at: string | null; created_at: string }
-type Followup = { id: string; company_id: string; lead_id: string | null; due_at: string; channel: string; status: string; outcome: string | null; notes: string | null; created_at: string }
+type Company = Tables<'companies'>
+type Lead = Tables<'leads'>
+type Enquiry = Tables<'enquiries'>
+type Followup = Tables<'followups'>
 type View = 'overview' | 'leads' | 'enquiries' | 'followups'
 
 const leadStatuses = ['new', 'contacted', 'qualified', 'proposal', 'negotiation', 'won', 'lost', 'on_hold']
@@ -54,7 +55,7 @@ export default function App() {
 
   async function loadCompanies() {
     if (!supabase) return
-    const { data, error } = await supabase.from('companies').select('id,name,industry,business_type').order('created_at')
+    const { data, error } = await supabase.from('companies').select('*').order('created_at')
     if (error) { setNotice(error.message); return }
     setCompanies(data ?? [])
     setCompanyId(current => current && data?.some(c => c.id === current) ? current : data?.[0]?.id ?? '')
@@ -63,9 +64,9 @@ export default function App() {
   async function loadWorkspace(id: string) {
     if (!supabase) return
     const [l, e, f] = await Promise.all([
-      supabase.from('leads').select('id,company_id,company_name,industry,industrial_area,website,address,city,state,source,status,priority,estimated_value,notes,next_follow_up_at,created_at').eq('company_id', id).order('created_at', { ascending: false }),
-      supabase.from('enquiries').select('id,company_id,lead_id,subject,details,enquiry_type,status,due_at,created_at').eq('company_id', id).order('created_at', { ascending: false }),
-      supabase.from('followups').select('id,company_id,lead_id,due_at,channel,status,outcome,notes,created_at').eq('company_id', id).order('due_at', { ascending: true }),
+      supabase.from('leads').select('*').eq('company_id', id).order('created_at', { ascending: false }),
+      supabase.from('enquiries').select('*').eq('company_id', id).order('created_at', { ascending: false }),
+      supabase.from('followups').select('*').eq('company_id', id).order('due_at', { ascending: true }),
     ])
     if (l.error) setNotice(l.error.message); else setLeads(l.data ?? [])
     if (e.error) setNotice(e.error.message); else setEnquiries(e.data ?? [])
