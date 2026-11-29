@@ -11,7 +11,7 @@
 - [x] Follow-up schedule create/list/status-update flows.
 - [x] Responsive navigation, forms, tables and overview metrics.
 - [x] PWA manifest and Vercel-compatible Vite structure.
-- [x] Architecture and setup documentation.
+- [x] Architecture and setup documentation.\n- [x] GitHub Actions CI workflow for dependency install, TypeScript and production build checks.
 
 ## Dedicated Supabase project
 
@@ -27,7 +27,7 @@ Existing schema inspected in the project:
 All nine public application tables were reported with RLS enabled. Three database migrations are recorded:
 - `20261129140650_initial_multitenant_crm_foundation`
 - `20261129140723_tenant_integrity_security_hardening`
-- `20261129140741_composite_foreign_key_indexes`
+- `20261129140741_composite_foreign_key_indexes`\n- `20261129153100_allow_company_creator_select`
 
 Security advisor and health advisor returned no findings at the last check. Performance advisor reported unused-index informational notices; no indexes were removed.
 
@@ -35,7 +35,7 @@ Security advisor and health advisor returned no findings at the last check. Perf
 
 - [ ] Browser-based signup/login and CRM CRUD test using a real user account.
 - [ ] Cross-tenant isolation test with two separate authenticated users.
-- [ ] TypeScript and production build run in CI.
+- [ ] TypeScript and production build run in CI (workflow added; run result not yet verified).
 - [ ] Vercel project creation and deployment. The connected Hobby team currently returns a resource-creation-blocked response (HTTP 402); team owner must resolve the platform restriction.
 - [ ] Factory integrations: PLC/SCADA protocols, telemetry ingestion, alerting, control workflows and hardware validation.
 
